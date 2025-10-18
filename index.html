@@ -1,0 +1,385 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Candy Crush</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+            margin-bottom: 10px;
+        }
+
+        .score-board {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            gap: 20px;
+        }
+
+        .score-item {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 15px;
+            font-size: 1.2em;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 60px);
+            grid-template-rows: repeat(8, 60px);
+            gap: 5px;
+            background: #f0f0f0;
+            padding: 10px;
+            border-radius: 15px;
+            margin: 0 auto;
+            width: fit-content;
+        }
+
+        .cell {
+            width: 60px;
+            height: 60px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2em;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            background: white;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            user-select: none;
+        }
+
+        .cell:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .cell.selected {
+            transform: scale(1.15);
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.8);
+            background: linear-gradient(135deg, #fff, #e0e7ff);
+        }
+
+        .cell.matched {
+            animation: match 0.5s ease-out;
+        }
+
+        @keyframes match {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.3) rotate(10deg);
+                opacity: 0.7;
+            }
+            100% {
+                transform: scale(0);
+                opacity: 0;
+            }
+        }
+
+        .cell.falling {
+            animation: fall 0.5s ease-in;
+        }
+
+        @keyframes fall {
+            from {
+                transform: translateY(-100px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1em;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 20px;
+            display: block;
+            width: 100%;
+            font-weight: bold;
+            transition: transform 0.2s;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .message {
+            text-align: center;
+            margin-top: 15px;
+            font-size: 1.2em;
+            color: #764ba2;
+            font-weight: bold;
+            min-height: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <h1>🍬 Candy Crush 🍬</h1>
+        </div>
+        
+        <div class="score-board">
+            <div class="score-item">
+                Очки: <span id="score">0</span>
+            </div>
+            <div class="score-item">
+                Ходы: <span id="moves">30</span>
+            </div>
+        </div>
+
+        <div id="board" class="board"></div>
+        
+        <div class="message" id="message"></div>
+        
+        <button class="btn" onclick="newGame()">Новая игра</button>
+    </div>
+    
+    <script>
+        const candies = ['🍭', '🍬', '🍫', '🍩', '🍪', '🧁'];
+        const boardSize = 8;
+        let board = [];
+        let score = 0;
+        let moves = 30;
+        let selectedCandy = null;
+        let isProcessing = false;
+
+        function initBoard() {
+            board = [];
+            for (let i = 0; i < boardSize; i++) {
+                board[i] = [];
+                for (let j = 0; j < boardSize; j++) {
+                    board[i][j] = candies[Math.floor(Math.random() * candies.length)];
+                }
+            }
+            
+            while (findMatches().length > 0) {
+                for (let i = 0; i < boardSize; i++) {
+                    for (let j = 0; j < boardSize; j++) {
+                        board[i][j] = candies[Math.floor(Math.random() * candies.length)];
+                    }
+                }
+            }
+        }
+
+        function renderBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            
+            for (let i = 0; i < boardSize; i++) {
+                for (let j = 0; j < boardSize; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.textContent = board[i][j];
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    cell.onclick = () => selectCandy(i, j);
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function selectCandy(row, col) {
+            if (isProcessing || moves <= 0) return;
+
+            const cells = document.querySelectorAll('.cell');
+            const index = row * boardSize + col;
+            
+            if (selectedCandy === null) {
+                selectedCandy = { row, col };
+                cells[index].classList.add('selected');
+            } else {
+                cells[selectedCandy.row * boardSize + selectedCandy.col].classList.remove('selected');
+                
+                if (isAdjacent(selectedCandy.row, selectedCandy.col, row, col)) {
+                    swapCandies(selectedCandy.row, selectedCandy.col, row, col);
+                    moves--;
+                    document.getElementById('moves').textContent = moves;
+                } else {
+                    selectedCandy = { row, col };
+                    cells[index].classList.add('selected');
+                }
+            }
+        }
+
+        function isAdjacent(r1, c1, r2, c2) {
+            return (Math.abs(r1 - r2) === 1 && c1 === c2) || 
+                   (Math.abs(c1 - c2) === 1 && r1 === r2);
+        }
+
+        async function swapCandies(r1, c1, r2, c2) {
+            isProcessing = true;
+            
+            [board[r1][c1], board[r2][c2]] = [board[r2][c2], board[r1][c1]];
+            renderBoard();
+            
+            await new Promise(resolve => setTimeout(resolve, 300));
+            
+            const matches = findMatches();
+            
+            if (matches.length === 0) {
+                [board[r1][c1], board[r2][c2]] = [board[r2][c2], board[r1][c1]];
+                renderBoard();
+                showMessage('Нет совпадений!');
+            } else {
+                await processMatches();
+            }
+            
+            selectedCandy = null;
+            isProcessing = false;
+            
+            if (moves <= 0) {
+                endGame();
+            }
+        }
+
+        function findMatches() {
+            const matches = [];
+            
+            for (let i = 0; i < boardSize; i++) {
+                for (let j = 0; j < boardSize - 2; j++) {
+                    if (board[i][j] === board[i][j + 1] && board[i][j] === board[i][j + 2]) {
+                        matches.push([i, j], [i, j + 1], [i, j + 2]);
+                    }
+                }
+            }
+            
+            for (let i = 0; i < boardSize - 2; i++) {
+                for (let j = 0; j < boardSize; j++) {
+                    if (board[i][j] === board[i + 1][j] && board[i][j] === board[i + 2][j]) {
+                        matches.push([i, j], [i + 1, j], [i + 2, j]);
+                    }
+                }
+            }
+            
+            return [...new Set(matches.map(m => JSON.stringify(m)))].map(m => JSON.parse(m));
+        }
+
+        async function processMatches() {
+            let matches = findMatches();
+            
+            while (matches.length > 0) {
+                score += matches.length * 10;
+                document.getElementById('score').textContent = score;
+                showMessage(`+${matches.length * 10} очков!`);
+                
+                matches.forEach(([r, c]) => {
+                    const cell = document.querySelector(`[data-row="${r}"][data-col="${c}"]`);
+                    if (cell) cell.classList.add('matched');
+                });
+                
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                matches.forEach(([r, c]) => {
+                    board[r][c] = null;
+                });
+                
+                dropCandies();
+                fillBoard();
+                renderBoard();
+                
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                matches = findMatches();
+            }
+        }
+
+        function dropCandies() {
+            for (let j = 0; j < boardSize; j++) {
+                let emptySpaces = 0;
+                for (let i = boardSize - 1; i >= 0; i--) {
+                    if (board[i][j] === null) {
+                        emptySpaces++;
+                    } else if (emptySpaces > 0) {
+                        board[i + emptySpaces][j] = board[i][j];
+                        board[i][j] = null;
+                    }
+                }
+            }
+        }
+
+        function fillBoard() {
+            for (let i = 0; i < boardSize; i++) {
+                for (let j = 0; j < boardSize; j++) {
+                    if (board[i][j] === null) {
+                        board[i][j] = candies[Math.floor(Math.random() * candies.length)];
+                    }
+                }
+            }
+        }
+
+        function showMessage(msg) {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = msg;
+            setTimeout(() => messageEl.textContent = '', 2000);
+        }
+
+        function endGame() {
+            showMessage(`Игра окончена! Ваш счёт: ${score}`);
+            isProcessing = true;
+        }
+
+        function newGame() {
+            score = 0;
+            moves = 30;
+            selectedCandy = null;
+            isProcessing = false;
+            document.getElementById('score').textContent = score;
+            document.getElementById('moves').textContent = moves;
+            document.getElementById('message').textContent = '';
+            initBoard();
+            renderBoard();
+        }
+
+        newGame();
+    </script>
+</body>
+</html>
